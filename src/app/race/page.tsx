@@ -89,7 +89,7 @@ export default function RacePage() {
         {/* Track area */}
         <div className="flex-1 flex items-center justify-center p-4 min-w-0">
           <div className="w-full h-full max-h-[calc(100vh-140px)]">
-            <TrackCanvas cars={carsSnapshot} />
+            <TrackCanvas carsRef={carsRef} />
           </div>
         </div>
       </div>
