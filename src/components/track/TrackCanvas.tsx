@@ -1,20 +1,12 @@
 "use client";
 
 import React, { useRef, useEffect, useMemo, useCallback } from "react";
-import type { CarState } from "@/types";
+import type { CarState, CircuitDefinition } from "@/types";
 import { CarMarker } from "./CarMarker";
-import {
-  BAHRAIN_MAIN_PATH,
-  BAHRAIN_PIT_LANE,
-} from "@/lib/track/bahrainPath";
 import {
   buildPathGeometry,
   getPointOnPath,
 } from "@/lib/track/trackGeometry";
-
-// Build geometry once at module level — never re-runs
-const mainGeo = buildPathGeometry(BAHRAIN_MAIN_PATH);
-const pitGeo = buildPathGeometry(BAHRAIN_PIT_LANE);
 
 function pointsToSvgPath(pts: { x: number; y: number }[]): string {
   return pts
@@ -25,11 +17,13 @@ function pointsToSvgPath(pts: { x: number; y: number }[]): string {
 interface TrackCanvasProps {
   carsRef: React.MutableRefObject<CarState[]>;
   selectedDriverIdRef: React.MutableRefObject<string | null>;
+  circuitDef: CircuitDefinition;
 }
 
 export const TrackCanvas = React.memo(function TrackCanvas({
   carsRef,
   selectedDriverIdRef,
+  circuitDef,
 }: TrackCanvasProps) {
   // Map from car ID → <g> SVG element for direct DOM writes
   const elementMapRef = useRef<Map<string, SVGGElement>>(new Map());
@@ -42,6 +36,13 @@ export const TrackCanvas = React.memo(function TrackCanvas({
   // FPS tracking — all refs, never state
   const frameCountRef = useRef<number>(0);
   const lastFpsTimeRef = useRef<number | null>(null);
+
+  // Geometry — built from circuitDef, stored in refs for RAF access
+  const mainGeo = useMemo(() => buildPathGeometry(circuitDef.mainPath), [circuitDef]);
+  const pitGeo  = useMemo(() => buildPathGeometry(circuitDef.pitLane),  [circuitDef]);
+  const mainGeoRef = useRef(mainGeo);
+  const pitGeoRef  = useRef(pitGeo);
+  useEffect(() => { mainGeoRef.current = mainGeo; pitGeoRef.current = pitGeo; }, [mainGeo, pitGeo]);
 
   // Capture the initial car list once at mount.
   const initialCars = carsRef.current;
@@ -81,11 +82,11 @@ export const TrackCanvas = React.memo(function TrackCanvas({
         if (!el) continue;
 
         if (car.inPit) {
-          const pos = getPointOnPath(pitGeo.points, pitGeo.arcTable, car.pitProgress);
+          const pos = getPointOnPath(pitGeoRef.current.points, pitGeoRef.current.arcTable, car.pitProgress);
           el.setAttribute("transform", `translate(${pos.x}, ${pos.y}) rotate(${pos.angle})`);
           el.setAttribute("opacity", "0.45");
         } else {
-          const pos = getPointOnPath(mainGeo.points, mainGeo.arcTable, car.progress);
+          const pos = getPointOnPath(mainGeoRef.current.points, mainGeoRef.current.arcTable, car.progress);
           el.setAttribute("transform", `translate(${pos.x}, ${pos.y}) rotate(${pos.angle})`);
           el.setAttribute("opacity", "1");
         }
@@ -118,8 +119,8 @@ export const TrackCanvas = React.memo(function TrackCanvas({
     return () => cancelAnimationFrame(rafId);
   }, []); // empty deps — all data via refs
 
-  const mainPathD = useMemo(() => pointsToSvgPath(BAHRAIN_MAIN_PATH), []);
-  const pitPathD = useMemo(() => pointsToSvgPath(BAHRAIN_PIT_LANE), []);
+  const mainPathD = useMemo(() => pointsToSvgPath(circuitDef.mainPath), [circuitDef]);
+  const pitPathD  = useMemo(() => pointsToSvgPath(circuitDef.pitLane),  [circuitDef]);
 
   return (
     <svg
@@ -204,7 +205,7 @@ export const TrackCanvas = React.memo(function TrackCanvas({
 
       {/* Cars — rendered ONCE at mount; transforms updated via DOM in RAF loop */}
       {initialCars.map((car, i) => {
-        const pos = getPointOnPath(mainGeo.points, mainGeo.arcTable, car.progress);
+        const pos = getPointOnPath(mainGeoRef.current.points, mainGeoRef.current.arcTable, car.progress);
         return (
           <CarMarker
             key={car.id}

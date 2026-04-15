@@ -43,7 +43,24 @@ export interface MotionRefs {
   isPlaying: boolean;
   playbackSpeed: number;
   elapsedSimTime: number; // seconds of simulated race time
-  totalLaps: number;        // 57 (Bahrain)
-  isFinished: boolean;      // true once leader completes lap 57
+  totalLaps: number;        // circuit-specific
+  isFinished: boolean;      // true once leader completes totalLaps
   winnerId: string | null;  // set when race finishes; null before
+}
+
+export interface CircuitDefinition {
+  id: string;
+  name: string;
+  country: string;
+  round: number;
+  totalLaps: number;
+  lapLengthM: number;
+  mainPath: TrackPoint[];
+  pitLane: TrackPoint[];
+  pitEntryProgress: number;
+  pitExitProgress: number;
+  pitBoxPosition: number;
+  pitSpeed: number;
+  pitStopDuration: number;
+  defaultPitSchedule: Record<string, { pitLap: number; pitCompound: string }>;
 }

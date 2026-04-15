@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CarState, MotionRefs } from "@/types";
 import { getInitialCars } from "@/lib/data/drivers";
-import { loadRaceMode, loadStrategies, type RaceMode } from "@/lib/data/strategies";
+import { loadRaceMode, loadStrategies, loadCircuitId, type RaceMode } from "@/lib/data/strategies";
+import { getCircuit } from "@/lib/data/circuits";
 import { startMotionEngine } from "@/lib/sim/motionEngine";
 import { TrackCanvas } from "@/components/track/TrackCanvas";
+import type { CircuitDefinition } from "@/types";
 import { TimingTower } from "@/components/timing/TimingTower";
 import { DriverDetailPanel } from "@/components/driver/DriverDetailPanel";
 
@@ -19,33 +21,37 @@ function formatTime(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function buildCars(mode: RaceMode): CarState[] {
+function buildCars(mode: RaceMode, circuit: CircuitDefinition): CarState[] {
   const base = getInitialCars();
-  if (mode === "simulation") {
-    const strategies = loadStrategies();
-    if (strategies) {
-      return base.map((car) => {
-        const s = strategies.find((s) => s.id === car.id);
-        return s
-          ? { ...car, compound: s.compound, pitLap: s.pitLap, pitCompound: s.pitCompound }
-          : car;
-      });
-    }
-  }
-  return base;
+  const strategies = mode === "simulation" ? loadStrategies() : null;
+  return base.map((car) => {
+    const s = strategies?.find((s) => s.id === car.id);
+    const pitDefaults = circuit.defaultPitSchedule[car.id];
+    const pitLap = s?.pitLap ?? pitDefaults?.pitLap ?? 999;
+    const pitCompound = s?.pitCompound ?? pitDefaults?.pitCompound ?? "M";
+    const paceModifier = s?.paceModifier ?? 0;
+    return {
+      ...car,
+      compound: s?.compound ?? car.compound,
+      pitLap,
+      pitCompound,
+      baseSpeed: car.baseSpeed * (1 + paceModifier / 100),
+    };
+  });
 }
 
 export default function RacePage() {
   const router = useRouter();
   const [mode] = useState<RaceMode>(() => loadRaceMode());
+  const [circuit] = useState<CircuitDefinition>(() => getCircuit(loadCircuitId()));
 
   // Authoritative mutable state — read/written by RAF loop directly
-  const carsRef = useRef<CarState[]>(buildCars(mode));
+  const carsRef = useRef<CarState[]>(buildCars(mode, circuit));
   const motionRefs = useRef<MotionRefs>({
     isPlaying: false,
     playbackSpeed: 1,
     elapsedSimTime: 0,
-    totalLaps: 57,
+    totalLaps: circuit.totalLaps,
     isFinished: false,
     winnerId: null,
   });
@@ -87,7 +93,7 @@ export default function RacePage() {
   );
 
   useEffect(() => {
-    const cleanup = startMotionEngine(carsRef, motionRefs, onThrottledFrame);
+    const cleanup = startMotionEngine(carsRef, motionRefs, circuit, onThrottledFrame);
     return cleanup;
   }, [onThrottledFrame]);
 
@@ -114,7 +120,7 @@ export default function RacePage() {
       return;
     }
 
-    const fresh = buildCars(mode);
+    const fresh = buildCars(mode, circuit);
     carsRef.current = fresh;
     setCarsSnapshot(fresh.map((c) => ({ ...c })));
     setElapsedTime(0);
@@ -142,7 +148,7 @@ export default function RacePage() {
           ← MENU
         </Link>
         <span className="text-xs text-[#555] tracking-widest uppercase">
-          Bahrain Grand Prix · {isReplay ? "Replay" : "Simulation"}
+          {circuit.name} · {isReplay ? "Replay" : "Simulation"}
         </span>
         <span
           className="text-sm font-bold tracking-widest px-3 py-0.5 rounded border"
@@ -166,6 +172,7 @@ export default function RacePage() {
               <TrackCanvas
                 carsRef={carsRef}
                 selectedDriverIdRef={selectedDriverIdRef}
+                circuitDef={circuit}
               />
             </div>
           </div>
@@ -287,7 +294,7 @@ export default function RacePage() {
         <div className="flex items-center gap-2 ml-auto">
           <span className="text-xs text-[#555]">LAP</span>
           <span className="text-lg font-bold text-white tabular-nums">
-            {leadLap} <span className="text-sm text-[#555]">/ 57</span>
+            {leadLap} <span className="text-sm text-[#555]">/ {circuit.totalLaps}</span>
           </span>
         </div>
 

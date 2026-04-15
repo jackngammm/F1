@@ -5,10 +5,12 @@ export interface DriverStrategy {
   compound: string;     // "S" | "M" | "H"
   pitLap: number;
   pitCompound: string;  // "S" | "M" | "H"
+  paceModifier: number; // percent, -2..+2; applied as baseSpeed * (1 + paceModifier/100)
 }
 
 const STRATEGIES_KEY = "f1_strategies";
 const MODE_KEY       = "f1_race_mode";
+const CIRCUIT_KEY    = "f1_circuit";
 
 export function saveRaceSetup(strategies: DriverStrategy[]): void {
   sessionStorage.setItem(STRATEGIES_KEY, JSON.stringify(strategies));
@@ -29,4 +31,13 @@ export function loadStrategies(): DriverStrategy[] | null {
 export function clearRaceMode(): void {
   sessionStorage.removeItem(MODE_KEY);
   sessionStorage.removeItem(STRATEGIES_KEY);
+}
+
+export function saveCircuitId(id: string): void {
+  sessionStorage.setItem(CIRCUIT_KEY, id);
+}
+
+export function loadCircuitId(): string {
+  if (typeof window === "undefined") return "bahrain";
+  return sessionStorage.getItem(CIRCUIT_KEY) ?? "bahrain";
 }

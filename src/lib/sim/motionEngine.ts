@@ -1,11 +1,4 @@
-import type { CarState, MotionRefs } from "@/types";
-import {
-  PIT_ENTRY_PROGRESS,
-  PIT_EXIT_PROGRESS,
-  PIT_BOX_POSITION,
-  PIT_SPEED,
-  PIT_STOP_DURATION,
-} from "@/lib/track/bahrainPath";
+import type { CarState, MotionRefs, CircuitDefinition } from "@/types";
 
 // At 1x speed, one simulated lap takes ~90 seconds of wall-clock time.
 // progress/sec = 1/90 = ~0.01111 for a car with baseSpeed 1.0
@@ -45,8 +38,15 @@ export const REFERENCE_LAP_TIME = 90; // seconds per lap
 export function startMotionEngine(
   carsRef: React.MutableRefObject<CarState[]>,
   motionRefs: React.MutableRefObject<MotionRefs>,
+  circuitDef: CircuitDefinition,
   onThrottledFrame: (cars: CarState[], elapsedSimTime: number) => void
 ): () => void {
+  const PIT_ENTRY_PROGRESS = circuitDef.pitEntryProgress;
+  const PIT_EXIT_PROGRESS  = circuitDef.pitExitProgress;
+  const PIT_BOX_POSITION   = circuitDef.pitBoxPosition;
+  const PIT_SPEED          = circuitDef.pitSpeed;
+  const PIT_STOP_DURATION  = circuitDef.pitStopDuration;
+
   let rafId: number;
   let lastTimestamp: number | null = null;
   let lastFrameTime = 0; // wall clock ms of last throttled frame

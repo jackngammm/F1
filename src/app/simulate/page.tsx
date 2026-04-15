@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getInitialCars } from "@/lib/data/drivers";
-import { saveRaceSetup, type DriverStrategy } from "@/lib/data/strategies";
+import { saveRaceSetup, loadCircuitId, type DriverStrategy } from "@/lib/data/strategies";
+import { getCircuit } from "@/lib/data/circuits";
 
 const COMPOUND_COLORS: Record<string, string> = {
   S: "#e8002d",
@@ -54,15 +55,20 @@ function CompoundToggle({
 
 export default function SimulatePage() {
   const router = useRouter();
+  const [circuit] = useState(() => getCircuit(loadCircuitId()));
 
-  const [strategies, setStrategies] = useState<DriverStrategy[]>(() =>
-    getInitialCars().map((c) => ({
-      id: c.id,
-      compound: c.compound,
-      pitLap: c.pitLap,
-      pitCompound: c.pitCompound,
-    }))
-  );
+  const [strategies, setStrategies] = useState<DriverStrategy[]>(() => {
+    return getInitialCars().map((c) => {
+      const s = circuit.defaultPitSchedule[c.id];
+      return {
+        id: c.id,
+        compound: c.compound,
+        pitLap: s?.pitLap ?? Math.round(circuit.totalLaps * 0.35),
+        pitCompound: s?.pitCompound ?? "M",
+        paceModifier: 0,
+      };
+    });
+  });
 
   function updateStrategy(id: string, patch: Partial<DriverStrategy>) {
     setStrategies((prev) =>
@@ -83,7 +89,7 @@ export default function SimulatePage() {
           ← MENU
         </Link>
         <span className="text-xs text-[#888] tracking-widest uppercase">
-          Bahrain · Strategy Configurator
+          {circuit.name} · Strategy Configurator
         </span>
         <span className="text-sm text-[#555] tracking-wider">F1 SIM</span>
       </header>
@@ -120,11 +126,11 @@ export default function SimulatePage() {
                   <input
                     type="number"
                     min={1}
-                    max={56}
+                    max={circuit.totalLaps - 1}
                     value={s.pitLap}
                     onChange={(e) =>
                       updateStrategy(s.id, {
-                        pitLap: Math.max(1, Math.min(56, Number(e.target.value))),
+                        pitLap: Math.max(1, Math.min(circuit.totalLaps - 1, Number(e.target.value))),
                       })
                     }
                     className="w-12 bg-[#1a1a1a] border border-[#333] text-white text-center text-xs rounded px-1 py-0.5 tabular-nums"
@@ -138,6 +144,25 @@ export default function SimulatePage() {
                     value={s.pitCompound}
                     onChange={(v) => updateStrategy(s.id, { pitCompound: v })}
                   />
+                </div>
+
+                {/* Pace modifier */}
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] text-[#555] w-14 shrink-0">PACE</span>
+                  <input
+                    type="range"
+                    min={-2}
+                    max={2}
+                    step={0.1}
+                    value={s.paceModifier}
+                    onChange={(e) =>
+                      updateStrategy(s.id, { paceModifier: parseFloat(e.target.value) })
+                    }
+                    className="flex-1 accent-[#e10600]"
+                  />
+                  <span className="text-[10px] text-[#888] w-12 text-right tabular-nums">
+                    {s.paceModifier > 0 ? "+" : ""}{s.paceModifier.toFixed(1)}%
+                  </span>
                 </div>
               </div>
             );

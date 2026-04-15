@@ -1,4 +1,4 @@
-import type { TrackPoint } from "@/types";
+import type { TrackPoint, CircuitDefinition } from "@/types";
 
 // Bahrain International Circuit — stylized layout in 1000×700 viewBox.
 // ~50 smooth points. Quality over geographic precision: cars must glide, not stutter.
@@ -102,3 +102,43 @@ export const PIT_BOX_POSITION   = 0.5;    // mid pit lane — where car stops
 // PIT_SPEED and PIT_STOP_DURATION are calibration values — tune after visual inspection.
 export const PIT_SPEED         = 0.030;  // pit lane progress units per sim-sec
 export const PIT_STOP_DURATION = 4.0;    // sim-sec stationary
+
+export const BAHRAIN_CIRCUIT: CircuitDefinition = {
+  id: "bahrain",
+  name: "Bahrain International Circuit",
+  country: "Bahrain",
+  round: 1,
+  totalLaps: 57,
+  lapLengthM: 5412,
+  mainPath: BAHRAIN_MAIN_PATH,
+  pitLane: BAHRAIN_PIT_LANE,
+  pitEntryProgress: PIT_ENTRY_PROGRESS,
+  pitExitProgress: PIT_EXIT_PROGRESS,
+  pitBoxPosition: PIT_BOX_POSITION,
+  pitSpeed: PIT_SPEED,
+  pitStopDuration: PIT_STOP_DURATION,
+  defaultPitSchedule: {
+    ANT: { pitLap: 12, pitCompound: "M" },
+    ALO: { pitLap: 13, pitCompound: "M" },
+    GAS: { pitLap: 14, pitCompound: "H" },
+    LEC: { pitLap: 15, pitCompound: "H" },
+    HAM: { pitLap: 16, pitCompound: "M" },
+    VER: { pitLap: 17, pitCompound: "M" },
+    ALB: { pitLap: 18, pitCompound: "M" },
+    SAI: { pitLap: 19, pitCompound: "M" },
+    NOR: { pitLap: 20, pitCompound: "M" },
+    HAD: { pitLap: 21, pitCompound: "H" },
+    LAW: { pitLap: 22, pitCompound: "M" },
+    RUS: { pitLap: 23, pitCompound: "H" },
+    PIA: { pitLap: 24, pitCompound: "M" },
+    COL: { pitLap: 25, pitCompound: "M" },
+    OCO: { pitLap: 26, pitCompound: "M" },
+    HUL: { pitLap: 27, pitCompound: "M" },
+    BEA: { pitLap: 28, pitCompound: "H" },
+    STR: { pitLap: 29, pitCompound: "M" },
+    LIN: { pitLap: 30, pitCompound: "M" },
+    BOR: { pitLap: 31, pitCompound: "M" },
+    PER: { pitLap: 32, pitCompound: "M" },
+    BOT: { pitLap: 33, pitCompound: "M" },
+  },
+};
