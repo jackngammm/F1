@@ -22,18 +22,15 @@ export default function MenuPage() {
           href="/race"
           className="block w-full py-4 text-center text-sm font-bold tracking-widest uppercase rounded border-2 border-[#e10600] text-[#e10600] hover:bg-[#e10600] hover:text-white transition-colors"
         >
-          ▶ Start Replay
+          ▶ Replay
         </Link>
 
-        <button
-          disabled
-          className="w-full py-4 text-center text-sm font-bold tracking-widest uppercase rounded border-2 border-[#333] text-[#444] cursor-not-allowed"
+        <Link
+          href="/simulate"
+          className="block w-full py-4 text-center text-sm font-bold tracking-widest uppercase rounded border-2 border-[#888] text-[#888] hover:border-white hover:text-white transition-colors"
         >
-          Strategy Mode
-          <span className="block text-[10px] normal-case tracking-normal mt-0.5 text-[#333]">
-            coming soon
-          </span>
-        </button>
+          ◼ Simulate
+        </Link>
       </div>
 
       {/* Track badge */}

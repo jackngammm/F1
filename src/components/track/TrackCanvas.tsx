@@ -24,13 +24,17 @@ function pointsToSvgPath(pts: { x: number; y: number }[]): string {
 
 interface TrackCanvasProps {
   carsRef: React.MutableRefObject<CarState[]>;
+  selectedDriverIdRef: React.MutableRefObject<string | null>;
 }
 
 export const TrackCanvas = React.memo(function TrackCanvas({
   carsRef,
+  selectedDriverIdRef,
 }: TrackCanvasProps) {
   // Map from car ID → <g> SVG element for direct DOM writes
   const elementMapRef = useRef<Map<string, SVGGElement>>(new Map());
+  // Map from car ID → ring <circle> element for selection emphasis
+  const ringMapRef = useRef<Map<string, SVGCircleElement>>(new Map());
 
   // Ref to the FPS <text> SVG element — updated directly in RAF
   const fpsTextRef = useRef<SVGTextElement | null>(null);
@@ -40,27 +44,26 @@ export const TrackCanvas = React.memo(function TrackCanvas({
   const lastFpsTimeRef = useRef<number | null>(null);
 
   // Capture the initial car list once at mount.
-  // React.memo ensures this component only renders once, so this
-  // is stable for the lifetime of the component.
-  // Car identities (id, teamColor, number) are static for a race session.
   const initialCars = carsRef.current;
 
-  // Stable callback-ref factory — creates a ref callback per car ID.
-  // useCallback([]) ensures the same function object is returned on
-  // every render, preventing React from triggering null/re-mount cycles.
+  // Stable callback-ref factories
   const makeCarRef = useCallback(
     (carId: string) => (el: SVGGElement | null) => {
-      if (el) {
-        elementMapRef.current.set(carId, el);
-      } else {
-        elementMapRef.current.delete(carId);
-      }
+      if (el) elementMapRef.current.set(carId, el);
+      else elementMapRef.current.delete(carId);
     },
     []
   );
 
-  // 60 Hz RAF loop — reads carsRef.current directly, writes SVG transform
-  // attributes without going through React at all.
+  const makeRingRef = useCallback(
+    (carId: string) => (el: SVGCircleElement | null) => {
+      if (el) ringMapRef.current.set(carId, el);
+      else ringMapRef.current.delete(carId);
+    },
+    []
+  );
+
+  // 60 Hz RAF loop
   useEffect(() => {
     let rafId: number;
 
@@ -69,19 +72,32 @@ export const TrackCanvas = React.memo(function TrackCanvas({
 
       const cars = carsRef.current;
       const map = elementMapRef.current;
+      const rings = ringMapRef.current;
+      const selectedId = selectedDriverIdRef.current;
 
       for (let i = 0; i < cars.length; i++) {
         const car = cars[i];
         const el = map.get(car.id);
         if (!el) continue;
-        const pos = getPointOnPath(mainGeo.points, mainGeo.arcTable, car.progress);
-        el.setAttribute(
-          "transform",
-          `translate(${pos.x}, ${pos.y}) rotate(${pos.angle})`
-        );
+
+        if (car.inPit) {
+          const pos = getPointOnPath(pitGeo.points, pitGeo.arcTable, car.pitProgress);
+          el.setAttribute("transform", `translate(${pos.x}, ${pos.y}) rotate(${pos.angle})`);
+          el.setAttribute("opacity", "0.45");
+        } else {
+          const pos = getPointOnPath(mainGeo.points, mainGeo.arcTable, car.progress);
+          el.setAttribute("transform", `translate(${pos.x}, ${pos.y}) rotate(${pos.angle})`);
+          el.setAttribute("opacity", "1");
+        }
+
+        // Selection ring — toggle based on selectedId
+        const ring = rings.get(car.id);
+        if (ring) {
+          ring.setAttribute("opacity", car.id === selectedId ? "1" : "0");
+        }
       }
 
-      // FPS counter: update DOM text node once per second
+      // FPS counter
       frameCountRef.current += 1;
       if (lastFpsTimeRef.current === null) {
         lastFpsTimeRef.current = timestamp;
@@ -100,7 +116,7 @@ export const TrackCanvas = React.memo(function TrackCanvas({
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, []); // empty deps — loop is permanent; all data access is via refs
+  }, []); // empty deps — all data via refs
 
   const mainPathD = useMemo(() => pointsToSvgPath(BAHRAIN_MAIN_PATH), []);
   const pitPathD = useMemo(() => pointsToSvgPath(BAHRAIN_PIT_LANE), []);
@@ -111,12 +127,12 @@ export const TrackCanvas = React.memo(function TrackCanvas({
       className="w-full h-full"
       style={{ background: "transparent" }}
     >
-      {/* Track tarmac — wide gray stroke */}
+      {/* Track tarmac — wide dark outline */}
       <path
         d={mainPathD}
         fill="none"
-        stroke="#3a3a3a"
-        strokeWidth={18}
+        stroke="#2a2a2a"
+        strokeWidth={20}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -124,8 +140,8 @@ export const TrackCanvas = React.memo(function TrackCanvas({
       <path
         d={mainPathD}
         fill="none"
-        stroke="#555"
-        strokeWidth={14}
+        stroke="#4a4a4a"
+        strokeWidth={15}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -137,37 +153,54 @@ export const TrackCanvas = React.memo(function TrackCanvas({
         strokeWidth={1}
         strokeDasharray="6 8"
         strokeLinecap="round"
-        opacity={0.4}
+        opacity={0.35}
       />
 
-      {/* Pit lane */}
+      {/* Pit lane — bluer tint to visually differentiate from main track */}
       <path
         d={pitPathD}
         fill="none"
-        stroke="#3a3a3a"
-        strokeWidth={10}
+        stroke="#1e2030"
+        strokeWidth={11}
         strokeLinecap="round"
       />
       <path
         d={pitPathD}
         fill="none"
-        stroke="#4a4a4a"
+        stroke="#3a3d52"
         strokeWidth={7}
         strokeLinecap="round"
-        strokeDasharray="4 4"
-        opacity={0.7}
+      />
+      <path
+        d={pitPathD}
+        fill="none"
+        stroke="#555870"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeDasharray="3 5"
+        opacity={0.6}
       />
 
-      {/* Start/finish line */}
+      {/* Start/finish line — thicker, with SF label */}
       <line
         x1={720}
-        y1={548}
+        y1={546}
         x2={720}
-        y2={572}
+        y2={574}
         stroke="white"
-        strokeWidth={2}
-        opacity={0.8}
+        strokeWidth={3}
+        opacity={0.9}
       />
+      <text
+        x={726}
+        y={553}
+        fontSize={7}
+        fill="rgba(255,255,255,0.5)"
+        fontFamily="monospace"
+        fontWeight="bold"
+      >
+        SF
+      </text>
 
       {/* Cars — rendered ONCE at mount; transforms updated via DOM in RAF loop */}
       {initialCars.map((car, i) => {
@@ -176,6 +209,7 @@ export const TrackCanvas = React.memo(function TrackCanvas({
           <CarMarker
             key={car.id}
             ref={makeCarRef(car.id)}
+            onRingRef={makeRingRef(car.id)}
             pos={pos}
             teamColor={car.teamColor}
             number={car.number}

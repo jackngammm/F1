@@ -8,10 +8,11 @@ interface CarMarkerProps {
   teamColor: string;
   number: number;
   isLeader?: boolean;
+  onRingRef?: (el: SVGCircleElement | null) => void;
 }
 
 export const CarMarker = React.forwardRef<SVGGElement, CarMarkerProps>(
-  function CarMarker({ pos, teamColor, number, isLeader }, ref) {
+  function CarMarker({ pos, teamColor, number, isLeader, onRingRef }, ref) {
     const w = isLeader ? 14 : 12;
     const h = isLeader ? 7 : 6;
 
@@ -20,6 +21,15 @@ export const CarMarker = React.forwardRef<SVGGElement, CarMarkerProps>(
         ref={ref}
         transform={`translate(${pos.x}, ${pos.y}) rotate(${pos.angle})`}
       >
+        {/* Selection ring — opacity toggled via DOM in RAF loop, no filter */}
+        <circle
+          ref={onRingRef}
+          r={9}
+          fill="none"
+          stroke="white"
+          strokeWidth={2}
+          opacity={0}
+        />
         {/* Car body — rotated rectangle centered on the path point */}
         <rect
           x={-w / 2}

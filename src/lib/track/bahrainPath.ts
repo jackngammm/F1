@@ -92,3 +92,13 @@ export const BAHRAIN_LAP_LENGTH_M = 5412;
 
 // Total race laps for reference
 export const BAHRAIN_TOTAL_LAPS = 57;
+
+// --- Pit stop geometry (Milestone 3) ---
+// PIT_ENTRY_PROGRESS, PIT_EXIT_PROGRESS: derived from main-track arc lengths.
+//   arc[39]=1674.23, arc[1]=40.31, total=1919.31 SVG units
+export const PIT_ENTRY_PROGRESS = 0.8723; // Turn 14 exit — where pit lane branches
+export const PIT_EXIT_PROGRESS  = 0.0210; // past S/F line — car increments lap on exit
+export const PIT_BOX_POSITION   = 0.5;    // mid pit lane — where car stops
+// PIT_SPEED and PIT_STOP_DURATION are calibration values — tune after visual inspection.
+export const PIT_SPEED         = 0.030;  // pit lane progress units per sim-sec
+export const PIT_STOP_DURATION = 4.0;    // sim-sec stationary
