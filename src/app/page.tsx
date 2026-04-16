@@ -1,16 +1,41 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { ALL_CIRCUITS } from "@/lib/data/circuits";
-import { saveCircuitId } from "@/lib/data/strategies";
+import { saveCircuitId, saveReplayMode } from "@/lib/data/strategies";
+import { getInitialCars } from "@/lib/data/drivers";
 
-const CIRCUIT_STATUS: Record<string, string> = {
-  bahrain: "AVAILABLE",
-  monaco: "UP NEXT",
-  monza: "UPCOMING",
+// ── Race status ───────────────────────────────────────────────────
+type RaceStatus = "completed" | "next" | "upcoming";
+
+function getRaceStatus(round: number): RaceStatus {
+  if (round <= 3) return "completed";
+  if (round === 4) return "next";
+  return "upcoming";
+}
+
+// ── Completed results (rounds 1–3) ───────────────────────────────
+const RACE_RESULTS: Record<string, [string, string, string]> = {
+  australia: ["RUS", "ANT", "LEC"],
+  china:     ["ANT", "RUS", "HAM"],
+  japan:     ["ANT", "PIA", "LEC"],
 };
 
+const CHAMPIONSHIP_LEADER = "ANT — 68 pts";
+const RACES_COMPLETE = 3;
+
+// ── Driver name lookup ────────────────────────────────────────────
+const DRIVER_NAMES: Record<string, string> = Object.fromEntries(
+  getInitialCars().map((c) => [c.id, c.name])
+);
+
+// ── SVG path helper ───────────────────────────────────────────────
+function pointsToSvgPath(pts: { x: number; y: number }[]): string {
+  return pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+}
+
+// ── Standings data ────────────────────────────────────────────────
 const STANDINGS_2025 = [
   { id: "NOR", name: "Norris",     team: "McLaren",       teamColor: "#FF8000", points: 340 },
   { id: "VER", name: "Verstappen", team: "Red Bull",      teamColor: "#3671C6", points: 305 },
@@ -36,117 +61,214 @@ const STANDINGS_2025 = [
   { id: "LIN", name: "Lindblad",   team: "Racing Bulls",  teamColor: "#6692FF", points:   0 },
 ];
 
-function pointsToSvgPath(pts: { x: number; y: number }[]): string {
-  return pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
-}
+// ── Status visual config ──────────────────────────────────────────
+const STATUS_CONFIG = {
+  completed: {
+    borderColor: "#22c55e",
+    badgeColor:  "#22c55e",
+    badgeText:   "✓  DONE",
+    rowBg:       undefined,
+    dimmed:      false,
+  },
+  next: {
+    borderColor: "#e10600",
+    badgeColor:  "#e10600",
+    badgeText:   "◉  UP NEXT",
+    rowBg:       "#140505",
+    dimmed:      false,
+  },
+  upcoming: {
+    borderColor: "#2a2a2a",
+    badgeColor:  "#555",
+    badgeText:   "UPCOMING",
+    rowBg:       undefined,
+    dimmed:      true,
+  },
+} as const;
 
+// ── Component ─────────────────────────────────────────────────────
 export default function MenuPage() {
-  const [selectedCircuitId, setSelectedCircuitId] = useState<string | null>(null);
+  const router = useRouter();
   const [showStandings, setShowStandings] = useState(false);
+  const nextRowRef = useRef<HTMLDivElement | null>(null);
 
-  function selectCircuit(id: string) {
-    saveCircuitId(id);
-    setSelectedCircuitId(id);
+  // Auto-scroll to the UP NEXT row after mount
+  useEffect(() => {
+    if (nextRowRef.current) {
+      nextRowRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, []);
+
+  function handleReplay(circuitId: string) {
+    saveCircuitId(circuitId);
+    saveReplayMode();
+    router.push("/race");
+  }
+
+  function handleSimulate(circuitId: string) {
+    saveCircuitId(circuitId);
+    router.push("/simulate");
   }
 
   return (
-    <main className="min-h-screen bg-[#0a0a0a] flex flex-col items-center justify-center font-mono text-white px-6">
-      {/* Title block */}
-      <div className="mb-10 text-center">
-        <div className="text-[#e10600] text-xs tracking-[0.4em] uppercase mb-2">
-          Formula 1
+    <div className="min-h-screen bg-[#0a0a0a] text-white font-mono flex flex-col">
+      {/* ── Season header ── */}
+      <header className="shrink-0 border-b border-[#1a1a1a] px-6 py-4">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-[#e10600] text-[10px] tracking-[0.4em] uppercase mb-1">
+            Formula 1
+          </div>
+          <div className="flex items-end justify-between gap-4 flex-wrap">
+            <div>
+              <h1 className="text-2xl font-black tracking-tight uppercase leading-tight">
+                2026 World Championship
+              </h1>
+              <div className="flex items-center gap-3 mt-1 text-xs">
+                <span className="text-[#555]">P1</span>
+                <span className="text-white font-bold">{CHAMPIONSHIP_LEADER}</span>
+                <span className="text-[#333]">·</span>
+                <span className="text-[#555]">{RACES_COMPLETE} / 22 races</span>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowStandings(true)}
+              className="text-[10px] text-[#555] hover:text-[#aaa] tracking-wider uppercase transition-colors border border-[#222] hover:border-[#444] px-3 py-1.5 rounded shrink-0"
+            >
+              2025 Standings
+            </button>
+          </div>
         </div>
-        <h1 className="text-5xl font-black tracking-tight uppercase mb-1">
-          Race Replay
-        </h1>
-        <p className="text-[#555] text-sm tracking-widest uppercase">
-          Strategy · Simulator
-        </p>
-      </div>
+      </header>
 
-      {/* Race calendar */}
-      <div className="mb-6 w-full max-w-3xl">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-[10px] tracking-[0.3em] text-[#444] uppercase">2026 Race Calendar</span>
-          <button
-            onClick={() => setShowStandings(true)}
-            className="text-[10px] text-[#555] hover:text-[#aaa] tracking-wider uppercase transition-colors border border-[#2a2a2a] hover:border-[#444] px-2 py-0.5 rounded"
-          >
-            2025 Standings
-          </button>
-        </div>
-
-        <div className="flex gap-3 overflow-x-auto pb-1">
+      {/* ── Calendar list ── */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-3xl mx-auto py-2">
           {ALL_CIRCUITS.map((circuit) => {
-            const isSelected = selectedCircuitId === circuit.id;
-            const status = CIRCUIT_STATUS[circuit.id] ?? "UPCOMING";
-            const statusColor = status === "AVAILABLE" ? "#22c55e" : status === "UP NEXT" ? "#eab308" : "#555";
+            const status = getRaceStatus(circuit.round);
+            const cfg = STATUS_CONFIG[status];
+            const result = RACE_RESULTS[circuit.id];
             const trackPathD = pointsToSvgPath(circuit.mainPath);
+            const isNext = status === "next";
 
             return (
-              <button
+              <div
                 key={circuit.id}
-                onClick={() => selectCircuit(circuit.id)}
-                className="shrink-0 w-52 rounded border transition-all text-left p-3"
+                ref={isNext ? nextRowRef : null}
+                className="flex items-center gap-4 px-4 py-3 border-b border-[#111] transition-colors hover:bg-[#0f0f0f]"
                 style={{
-                  borderColor: isSelected ? "#e10600" : "#222",
-                  background: isSelected ? "#1a0a0a" : "#111",
+                  borderLeft: `4px solid ${cfg.borderColor}`,
+                  background: cfg.rowBg,
                 }}
               >
-                {/* Round + status */}
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[9px] text-[#444] tracking-wider">RND {circuit.round}</span>
-                  <span className="text-[9px] font-bold tracking-wider" style={{ color: statusColor }}>
-                    {status}
+                {/* Round number */}
+                <div
+                  className="w-8 text-center shrink-0"
+                >
+                  <span
+                    className="text-[11px] font-bold tabular-nums"
+                    style={{ color: cfg.dimmed ? "#444" : "#888" }}
+                  >
+                    {circuit.round}
                   </span>
                 </div>
 
                 {/* Track silhouette */}
-                <div className="flex justify-center mb-2">
-                  <svg viewBox="0 0 1000 700" width="120" height="72" style={{ overflow: "visible" }}>
+                <div className="shrink-0 opacity-70">
+                  <svg
+                    viewBox="0 0 1000 700"
+                    width="56"
+                    height="39"
+                    style={{ display: "block" }}
+                  >
                     <path
                       d={trackPathD}
                       fill="none"
-                      stroke={isSelected ? "#e10600" : "#444"}
-                      strokeWidth={12}
+                      stroke={cfg.borderColor}
+                      strokeWidth={18}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
                   </svg>
                 </div>
 
-                {/* Name + country */}
-                <div className="text-white text-[11px] font-bold leading-tight truncate">
-                  {circuit.name}
+                {/* Circuit info */}
+                <div className="flex-1 min-w-0">
+                  <div
+                    className="text-sm font-bold tracking-wide truncate leading-tight"
+                    style={{ color: cfg.dimmed ? "#666" : "#eee" }}
+                  >
+                    {circuit.name.toUpperCase()}
+                  </div>
+                  <div
+                    className="text-[10px] tracking-wider mt-0.5"
+                    style={{ color: cfg.dimmed ? "#333" : "#555" }}
+                  >
+                    {circuit.country} · {circuit.totalLaps} LAPS
+                  </div>
+                  {/* Podium for completed races */}
+                  {result && (
+                    <div className="flex items-center gap-2 mt-1">
+                      {result.map((driverId, pos) => (
+                        <span key={pos} className="text-[9px] tabular-nums">
+                          <span className="text-[#444]">P{pos + 1} </span>
+                          <span className="text-[#888] font-bold">{DRIVER_NAMES[driverId] ?? driverId}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="text-[#555] text-[9px] mt-0.5 tracking-wider uppercase">
-                  {circuit.country} · {circuit.totalLaps} laps
+
+                {/* Status badge */}
+                <div
+                  className="text-[9px] font-bold tracking-wider shrink-0 hidden sm:block"
+                  style={{ color: cfg.badgeColor }}
+                >
+                  {cfg.badgeText}
                 </div>
-              </button>
+
+                {/* Action button */}
+                <div className="shrink-0">
+                  {status === "completed" ? (
+                    <button
+                      onClick={() => handleReplay(circuit.id)}
+                      className="px-3 py-1.5 text-[10px] font-bold tracking-widest uppercase rounded border transition-colors hover:bg-[#e10600]/10"
+                      style={{ borderColor: "#e10600", color: "#e10600" }}
+                    >
+                      ▶ REPLAY
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleSimulate(circuit.id)}
+                      className="px-3 py-1.5 text-[10px] font-bold tracking-widest uppercase rounded border transition-colors"
+                      style={
+                        isNext
+                          ? { background: "#e10600", borderColor: "#e10600", color: "white" }
+                          : { borderColor: "#333", color: "#555", background: "transparent" }
+                      }
+                      onMouseEnter={(e) => {
+                        if (!isNext) {
+                          (e.currentTarget as HTMLButtonElement).style.borderColor = "#555";
+                          (e.currentTarget as HTMLButtonElement).style.color = "#aaa";
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!isNext) {
+                          (e.currentTarget as HTMLButtonElement).style.borderColor = "#333";
+                          (e.currentTarget as HTMLButtonElement).style.color = "#555";
+                        }
+                      }}
+                    >
+                      SIMULATE
+                    </button>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
       </div>
 
-      {/* Mode buttons — only shown when a circuit is selected */}
-      {selectedCircuitId && (
-        <div className="flex gap-3 mt-2">
-          <Link
-            href="/race"
-            className="px-8 py-3 text-sm font-bold tracking-widest uppercase rounded border-2 border-[#e10600] text-[#e10600] hover:bg-[#e10600] hover:text-white transition-colors"
-          >
-            ▶ REPLAY
-          </Link>
-          <Link
-            href="/simulate"
-            className="px-8 py-3 text-sm font-bold tracking-widest uppercase rounded border-2 border-[#888] text-[#888] hover:border-white hover:text-white transition-colors"
-          >
-            ◼ SIMULATE
-          </Link>
-        </div>
-      )}
-
-      {/* Standings modal */}
+      {/* ── Standings modal ── */}
       {showStandings && (
         <div
           className="fixed inset-0 bg-black/85 flex items-center justify-center z-50 p-4"
@@ -182,6 +304,6 @@ export default function MenuPage() {
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }

@@ -33,6 +33,10 @@ export function clearRaceMode(): void {
   sessionStorage.removeItem(STRATEGIES_KEY);
 }
 
+export function saveReplayMode(): void {
+  sessionStorage.setItem(MODE_KEY, "replay");
+}
+
 export function saveCircuitId(id: string): void {
   sessionStorage.setItem(CIRCUIT_KEY, id);
 }
